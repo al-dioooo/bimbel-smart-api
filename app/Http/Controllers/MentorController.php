@@ -106,6 +106,12 @@ class MentorController extends Controller
                 $mentor->user->update($userData);
             }
 
+            // A password set by the admin ends every session the mentor has,
+            // on all devices (a new login no longer does).
+            if (isset($userData['password'])) {
+                $mentor->user->tokens()->delete();
+            }
+
             $profile = Arr::only($validated, ['kontak', 'tempat_tanggal_lahir', 'nik', 'npwp', 'alamat']);
             if ($profile !== []) {
                 $mentor->update($profile);

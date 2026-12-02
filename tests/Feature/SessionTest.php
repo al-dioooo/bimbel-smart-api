@@ -198,3 +198,26 @@ describe('changing the password in Edit Profil', function () {
         'empty password' => [['name' => 'Budi S.', 'password' => '', 'password_confirmation' => '']],
     ]);
 });
+
+describe('the admin setting a mentor\'s password in Data Mentor', function () {
+    test('signs the mentor out on every device', function () {
+        $pc = ($this->login)();
+        $phone = ($this->login)();
+        $admin = $this->postJson('/api/login', ['identifier' => 'admin', 'password' => BimbelFixture::PASSWORD])->json('data.token');
+
+        ($this->call)('PUT', "/api/mentor/{$this->f->mBudi->id}", $admin, ['password' => 'sandi-baru-123'])->assertOk();
+
+        ($this->call)('GET', '/api/me', $pc)->assertUnauthorized();
+        ($this->call)('GET', '/api/me', $phone)->assertUnauthorized();
+        ($this->call)('GET', '/api/me', $admin)->assertOk();
+    });
+
+    test('other changes keep the mentor logged in', function () {
+        $pc = ($this->login)();
+        $admin = $this->postJson('/api/login', ['identifier' => 'admin', 'password' => BimbelFixture::PASSWORD])->json('data.token');
+
+        ($this->call)('PUT', "/api/mentor/{$this->f->mBudi->id}", $admin, ['alamat' => 'Jl. Dramaga 2'])->assertOk();
+
+        ($this->call)('GET', '/api/me', $pc)->assertOk();
+    });
+});
