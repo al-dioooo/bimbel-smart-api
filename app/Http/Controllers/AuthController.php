@@ -77,7 +77,27 @@ class AuthController extends Controller
 
     public function updateProfile(UpdateProfileRequest $request)
     {
-        $user = $request->user()->update($request->validated());
+        $user = $request->user();
+        $data = $request->validated();
+
+        // An empty password means "keep the current one".
+        $changesPassword = filled($data['password'] ?? null);
+        if (! $changesPassword) {
+            unset($data['password']);
+        }
+
+        $user->update($data);
+
+        // A new password signs the user out on their other devices, so a
+        // session opened with the old password does not outlive it. This
+        // device stays logged in.
+        if ($changesPassword) {
+            $current = $user->currentAccessToken();
+
+            $user->tokens()
+                ->when($current instanceof PersonalAccessToken, fn ($query) => $query->whereKeyNot($current->getKey()))
+                ->delete();
+        }
 
         return response()->json([
             'message' => 'Profil berhasil diperbarui.',

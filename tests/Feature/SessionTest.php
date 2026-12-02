@@ -11,10 +11,10 @@ beforeEach(function () {
 
     $this->login = fn () => $this->postJson('/api/login', ['identifier' => 'budi', 'password' => BimbelFixture::PASSWORD])->json('data.token');
     // A real bearer request; guards are reset so no user is cached between calls.
-    $this->call = function (string $method, string $uri, ?string $token) {
+    $this->call = function (string $method, string $uri, ?string $token, array $data = []) {
         app('auth')->forgetGuards();
 
-        return $this->json($method, $uri, [], $token ? ['Authorization' => "Bearer $token"] : []);
+        return $this->json($method, $uri, $data, $token ? ['Authorization' => "Bearer $token"] : []);
     };
 });
 
@@ -167,4 +167,34 @@ describe('a new login clears tokens past the idle timeout', function () {
         expect(PersonalAccessToken::count())->toBe(2);
         ($this->call)('GET', '/api/me', $pc)->assertOk();
     });
+});
+
+describe('changing the password in Edit Profil', function () {
+    test('signs out the other devices and keeps this one', function () {
+        $pc = ($this->login)();
+        $phone = ($this->login)();
+
+        ($this->call)('PATCH', '/api/me/update', $phone, [
+            'password' => 'sandi-baru-123',
+            'password_confirmation' => 'sandi-baru-123',
+        ])->assertOk();
+
+        ($this->call)('GET', '/api/me', $pc)->assertUnauthorized();
+        ($this->call)('GET', '/api/me', $phone)->assertOk();
+        $this->postJson('/api/login', ['identifier' => 'budi', 'password' => 'sandi-baru-123'])->assertOk();
+    });
+
+    test('saving without a new password keeps every device and the old password', function (array $payload) {
+        $pc = ($this->login)();
+        $phone = ($this->login)();
+
+        ($this->call)('PATCH', '/api/me/update', $phone, $payload)->assertOk();
+
+        ($this->call)('GET', '/api/me', $pc)->assertOk();
+        ($this->call)('GET', '/api/me', $phone)->assertOk();
+        $this->postJson('/api/login', ['identifier' => 'budi', 'password' => BimbelFixture::PASSWORD])->assertOk();
+    })->with([
+        'no password field' => [['name' => 'Budi S.']],
+        'empty password' => [['name' => 'Budi S.', 'password' => '', 'password_confirmation' => '']],
+    ]);
 });
